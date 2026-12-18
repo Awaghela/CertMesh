@@ -1,0 +1,69 @@
+name: certmesh
+
+x-app: &app
+  image: certmesh:local
+  build: .
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  environment:
+    CERTMESH_DATABASE_URL: postgresql://certmesh:${POSTGRES_PASSWORD:-certmesh}@postgres:5432/certmesh
+    CERTMESH_REDIS_URL: redis://redis:6379/0
+    CERTMESH_EDGE_URL: http://edge:9000
+    CERTMESH_API_KEY: ${CERTMESH_API_KEY:-}
+    CERTMESH_MASTER_KEY: ${CERTMESH_MASTER_KEY:-certmesh-development-only-master-key}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: certmesh
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-certmesh}
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U certmesh -h 127.0.0.1"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+
+  edge:
+    <<: *app
+    command: edge --host 0.0.0.0
+
+  seed:
+    <<: *app
+    command: seed --certificates 5000 --nodes 120
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+
+  api:
+    <<: *app
+    command: api --host 0.0.0.0
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      seed: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/readyz')"]
+      interval: 5s
+      retries: 10
+
+  worker:
+    <<: *app
+    command: worker
+    stop_grace_period: 30s
+    deploy: { replicas: 2 }
+    depends_on:
+      seed: { condition: service_completed_successfully }
+      edge: { condition: service_started }
+
+volumes:
+  postgres:

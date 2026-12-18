@@ -1,0 +1,6 @@
+*
+!certmesh
+!pyproject.toml
+!requirements.txt
+!bench
+**/__pycache__

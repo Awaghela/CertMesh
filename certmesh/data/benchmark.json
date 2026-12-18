@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-18T19:33:30+00:00",
+  "machine": "2 CPU cores, everything on one host",
+  "certificates": 5200,
+  "nodes": 200,
+  "workers": 3,
+  "operations": 10400,
+  "breakdown": {
+    "certificate checks": 5200,
+    "renewals": 2000,
+    "configuration syncs": 3200
+  },
+  "seconds": 31.1,
+  "operations_per_second": 334,
+  "checks_per_second": 540,
+  "injected_edge_failure_rate": 0.08,
+  "workers_killed": 3,
+  "retries": 274,
+  "operations_needing_retry": 259,
+  "jobs_recovered_from_killed_workers": 39,
+  "config_targets_verified": 640,
+  "api_reads": {
+    "requests": 4000,
+    "per_second": 785,
+    "p50_ms": 21.9,
+    "p95_ms": 58.8,
+    "cache_hit_rate": 0.872
+  },
+  "job_states": {
+    "succeeded": 10400
+  },
+  "checks": {
+    "every operation finished successfully": true,
+    "every certificate got the correct status": true,
+    "every requested renewal happened exactly once": true,
+    "every node runs the latest configuration": true,
+    "at least 5,000 certificates": true,
+    "at least 10,000 operations": true
+  },
+  "passed": true
+}
