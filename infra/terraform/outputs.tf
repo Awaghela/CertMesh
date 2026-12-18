@@ -1,5 +1,5 @@
 output "dashboard_url" {
-  value = "${local.https ? "https" : "http"}://${aws_lb.main.dns_name}"
+  value = local.hybrid ? "Runs elsewhere: this hybrid deployment has only the workers and edge simulator" : "${local.https ? "https" : "http"}://${aws_lb.main[0].dns_name}"
 }
 
 output "repository_url" {

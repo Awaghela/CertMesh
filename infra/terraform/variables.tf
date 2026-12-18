@@ -27,11 +27,32 @@ variable "certificate_arn" {
 variable "size" {
   type        = string
   default     = "small"
-  description = "small: 1 API, 1 to 2 workers, small containers, micro database, no NAT gateway (about $95 a month). standard: 2 APIs, 2 to 8 workers, private subnets behind NAT."
+  description = "small: everything on AWS at minimum size, no NAT gateway (about $95 a month). standard: production layout behind NAT (about $190 to $260). hybrid: only the workers and edge simulator on AWS, using an external PostgreSQL and Redis such as Railway's (about $25 to $30)."
   validation {
-    condition     = contains(["small", "standard"], var.size)
-    error_message = "size must be \"small\" or \"standard\"."
+    condition     = contains(["small", "standard", "hybrid"], var.size)
+    error_message = "size must be \"small\", \"standard\" or \"hybrid\"."
   }
+}
+
+variable "external_database_url" {
+  type        = string
+  default     = ""
+  sensitive   = true
+  description = "hybrid only: public PostgreSQL URL, for example Railway's DATABASE_PUBLIC_URL."
+}
+
+variable "external_redis_url" {
+  type        = string
+  default     = ""
+  sensitive   = true
+  description = "hybrid only: public Redis URL, for example Railway's REDIS_PUBLIC_URL."
+}
+
+variable "master_key" {
+  type        = string
+  default     = ""
+  sensitive   = true
+  description = "hybrid only: the exact CERTMESH_MASTER_KEY your API uses elsewhere, at least 24 characters."
 }
 
 variable "high_availability" {

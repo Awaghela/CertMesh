@@ -41,7 +41,7 @@ Measured on one 2-core machine.
 
 ## Deploy to AWS
 
-`infra/terraform` deploys to ECS Fargate with RDS and ElastiCache, for about $3 a day. `scripts/aws-demo.sh` deploys it, runs the benchmark on AWS, and deletes it.
+`infra/terraform` deploys to ECS Fargate with RDS and ElastiCache, for about $3 a day. For a cheaper setup that stays online, see [the hybrid guide](docs/deploy-hybrid.md): workers on AWS ECS, everything else on Railway. `scripts/aws-demo.sh` deploys it, runs the benchmark on AWS, and deletes it.
 
 ```
 cp infra/terraform/example.tfvars infra/terraform/my.tfvars   # set allowed_cidrs to your IP
@@ -59,3 +59,9 @@ pytest
 ```
 
 Tests need PostgreSQL and Redis running locally. Settings are environment variables starting with `CERTMESH_`; see `certmesh/config.py`.
+
+## Limits
+
+Edge nodes are simulated. Revocation (CRL, OCSP) is not checked. One shared access key, no user accounts.
+
+Includes Preact (MIT), htm (Apache 2.0), and the Fraunces and Red Hat fonts (SIL Open Font License 1.1).

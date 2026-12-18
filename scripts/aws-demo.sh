@@ -61,9 +61,15 @@ case "${1:-}" in
     tf apply -var-file="$VARS" -var image_tag="$tag"
     echo
     echo "Deployed. Next: scripts/aws-demo.sh seed"
-    echo "Dashboard:  $(out dashboard_url)"
-    echo "Access key: terraform -chdir=infra/terraform output -raw api_key"
-    echo "Remember:   scripts/aws-demo.sh down when you are finished. It costs about \$3 a day."
+    dashboard=$(out dashboard_url)
+    if [ "${dashboard#http}" != "$dashboard" ]; then
+      echo "Dashboard:  $dashboard"
+      echo "Access key: terraform -chdir=infra/terraform output -raw api_key"
+      echo "Remember:   scripts/aws-demo.sh down when you are finished. It costs about \$3 a day."
+    else
+      echo "Workers are running on ECS. Open your Railway dashboard; the Jobs page lists them."
+      echo "This hybrid setup costs about \$1 a day. Remove it with: scripts/aws-demo.sh down"
+    fi
     ;;
 
   seed)
@@ -77,7 +83,7 @@ case "${1:-}" in
 
   benchmark)
     need terraform aws
-    echo "Running the benchmark on a 2 vCPU Fargate task. Takes 3 to 5 minutes."
+    echo "Running the benchmark on a 2 vCPU Fargate task. Takes 3 to 5 minutes, longer in hybrid mode."
     overrides='{"cpu":"2048","memory":"4096","containerOverrides":[{"name":"worker",
       "command":["benchmark"],"environment":[{"name":"CERTMESH_BENCH_MACHINE",
       "value":"AWS ECS Fargate task (2 vCPU) with RDS PostgreSQL and ElastiCache Redis"}]}]}'

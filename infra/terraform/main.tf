@@ -27,12 +27,14 @@ locals {
   worker_min = coalesce(var.worker_min, local.small ? 1 : 2)
   worker_max = coalesce(var.worker_max, local.small ? 2 : 8)
 
-  services = {
+  all_services = {
     api    = { command = ["api", "--host", "0.0.0.0"], cpu = local.small ? 256 : 512, memory = local.small ? 512 : 1024, count = local.small ? 1 : 2, port = 8000 }
     worker = { command = ["worker"], cpu = local.small ? 256 : 512, memory = local.small ? 512 : 1024, count = local.worker_min, port = 0 }
     # Simulated nodes live in memory, so there must be exactly one of these.
     edge = { command = ["edge", "--host", "0.0.0.0"], cpu = 256, memory = 512, count = 1, port = 9000 }
   }
+  # In hybrid mode the API and dashboard run elsewhere, such as Railway.
+  services = { for k, v in local.all_services : k => v if !(local.hybrid && k == "api") }
 }
 
 resource "aws_ecr_repository" "app" {
@@ -47,14 +49,16 @@ resource "aws_ecr_repository" "app" {
 # Load balancer
 
 resource "aws_lb" "main" {
+  count                      = local.managed ? 1 : 0
   name                       = var.name
   load_balancer_type         = "application"
-  security_groups            = [aws_security_group.alb.id]
+  security_groups            = [aws_security_group.alb[0].id]
   subnets                    = aws_subnet.public[*].id
   drop_invalid_header_fields = true
 }
 
 resource "aws_lb_target_group" "api" {
+  count                = local.managed ? 1 : 0
   name                 = "${var.name}-api"
   port                 = 8000
   protocol             = "HTTP"
@@ -70,14 +74,15 @@ resource "aws_lb_target_group" "api" {
 }
 
 resource "aws_lb_listener" "main" {
-  load_balancer_arn = aws_lb.main.arn
+  count             = local.managed ? 1 : 0
+  load_balancer_arn = aws_lb.main[0].arn
   port              = local.https ? 443 : 80
   protocol          = local.https ? "HTTPS" : "HTTP"
   ssl_policy        = local.https ? "ELBSecurityPolicy-TLS13-1-2-2021-06" : null
   certificate_arn   = local.https ? var.certificate_arn : null
   default_action {
     type             = "forward"
-    target_group_arn = aws_lb_target_group.api.arn
+    target_group_arn = aws_lb_target_group.api[0].arn
   }
 }
 
@@ -120,6 +125,12 @@ resource "aws_iam_role_policy" "secrets" {
 
 resource "aws_ecs_cluster" "main" {
   name = var.name
+  lifecycle {
+    precondition {
+      condition     = !local.hybrid || (var.external_database_url != "" && var.external_redis_url != "" && length(var.master_key) >= 24)
+      error_message = "size = \"hybrid\" needs external_database_url, external_redis_url and master_key (24 or more characters, the same one your API uses)."
+    }
+  }
 }
 
 resource "aws_service_discovery_http_namespace" "main" {
@@ -211,7 +222,7 @@ resource "aws_ecs_service" "app" {
   dynamic "load_balancer" {
     for_each = each.key == "api" ? [1] : []
     content {
-      target_group_arn = aws_lb_target_group.api.arn
+      target_group_arn = aws_lb_target_group.api[0].arn
       container_name   = "api"
       container_port   = 8000
     }

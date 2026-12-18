@@ -4,8 +4,11 @@ data "aws_availability_zones" "available" {
 
 locals {
   zones     = slice(data.aws_availability_zones.available.names, 0, 2)
-  small = var.size == "small"
-  # Small runs tasks in public subnets with their own addresses, so it needs no NAT gateway.
+  hybrid = var.size == "hybrid"
+  # Hybrid runs only the workers and edge simulator here: no load balancer, database or cache.
+  managed = !local.hybrid
+  # Small and hybrid use minimum sizes and public subnets, so neither needs a NAT gateway.
+  small = var.size != "standard"
   nat_count = local.small ? 0 : (var.high_availability ? 2 : 1)
   # Where ECS tasks run. The database and cache always stay in private subnets.
   task_subnets = local.small ? aws_subnet.public[*].id : aws_subnet.private[*].id
@@ -84,6 +87,7 @@ resource "aws_route_table_association" "private" {
 # Who may talk to whom: internet, then load balancer, then app, then database and cache.
 
 resource "aws_security_group" "alb" {
+  count       = local.managed ? 1 : 0
   name_prefix = "${var.name}-alb-"
   description = "Load balancer"
   vpc_id      = aws_vpc.main.id
@@ -109,12 +113,15 @@ resource "aws_security_group" "app" {
   name_prefix = "${var.name}-app-"
   description = "ECS tasks"
   vpc_id      = aws_vpc.main.id
-  ingress {
-    description     = "API from the load balancer"
-    from_port       = 8000
-    to_port         = 8000
-    protocol        = "tcp"
-    security_groups = [aws_security_group.alb.id]
+  dynamic "ingress" {
+    for_each = local.managed ? [1] : []
+    content {
+      description     = "API from the load balancer"
+      from_port       = 8000
+      to_port         = 8000
+      protocol        = "tcp"
+      security_groups = [aws_security_group.alb[0].id]
+    }
   }
   ingress {
     description = "Edge simulator from other tasks"
@@ -135,6 +142,7 @@ resource "aws_security_group" "app" {
 }
 
 resource "aws_security_group" "data" {
+  count       = local.managed ? 1 : 0
   name_prefix = "${var.name}-data-"
   description = "Database and cache"
   vpc_id      = aws_vpc.main.id
