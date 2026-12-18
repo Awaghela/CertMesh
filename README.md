@@ -59,9 +59,3 @@ pytest
 ```
 
 Tests need PostgreSQL and Redis running locally. Settings are environment variables starting with `CERTMESH_`; see `certmesh/config.py`.
-
-## Limits
-
-Edge nodes are simulated. Revocation (CRL, OCSP) is not checked. One shared access key, no user accounts.
-
-Includes Preact (MIT), htm (Apache 2.0), and the Fraunces and Red Hat fonts (SIL Open Font License 1.1).
